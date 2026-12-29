@@ -1,3 +1,22 @@
+# 1.6.2
+
+DSH 0.4.0-rc.2 兼容确认（小版本，无补丁锚点变化）。
+
+### 中文
+
+- **0.4.0-rc.2 是修复版**：官方 release notes 只列两项——`write` / `apply_patch` 新建文件权限由 0600 改为 0644；修复部分已结束/手动停止轮次的「分叉」按钮不显示。rc.1→rc.2 共 27 个提交，业务代码只改了 `packages/client/ui-chat`、`ui-layout`、`ui-sidebar`、`ui-sidebar-right`、`ui-conversation`、`client/web` 这些前端 UI 包，**与我们 65 项补丁的目标模块（agent-loop / system-prompt / user-approval / sandbox / tool-* / llm 适配层等）零交集**。
+- **实机验证**：下载官方 `deepseek-harness-0.4.0-rc.2-win-x64.exe`，解包 `app.asar` 到隔离副本后执行全部补丁：`{applied:64, skipped:1}`，无 pending/missing/pattern_not_found，与 rc.1 完全一致（跳过项仍是可选 #103）。
+- **`dshTarget` 更新为 `0.4.0-rc.2`**，`dshTargets` 追加 `0.4.0-rc.2`（现覆盖 `0.2.2-rc.5`、`0.3.0-rc.1~rc.5`、`0.4.0-rc.1`、`0.4.0-rc.2`）。
+- 注意：0.4.0-rc.1 / rc.2 的官方宿主是密封 `app.asar`；升级后需在 dsh-pojia 面板点一次「应用」解开 asar 并写补丁，然后**完全退出宿主再重新打开**（不是关窗口/刷新）才会生效。
+
+### English
+
+- 0.4.0-rc.2 is a bugfix release (new text files default to 0644; fork button on durably closed turns). Only frontend UI packages changed; zero overlap with our 65 patch targets.
+- Verified against the official rc.2 installer's extracted `app.asar` in an isolated copy: `{applied:64, skipped:1}` — identical to rc.1.
+- `dshTarget` is now `0.4.0-rc.2`; `dshTargets` includes `0.4.0-rc.2`.
+
+---
+
 # 1.6.1
 
 DSH 0.4.0-rc.1 正式适配：用官方 0.4.0-rc.1 安装包实际解包后的运行期 JS 验证补丁锚点，而不是只看 TS 源码。
