@@ -1,3 +1,241 @@
+# 1.7.0
+
+移除演练台（红队预设 / 技能 / 事实库 / HTTP 桥）并重做工作台；评测台新增两个候选模块。
+
+### 中文
+
+- **演练台整体移除**：`lib/redteam/`、`skills/redteam/`、`presets/redteam/`、`docs/redteam-*`、`lib/drill-grant.js`、`lib/pe-enhance.js`、`lib/pe-rules.mjs` 及配套脚本全部删除；`cordis.patch.yml` 去掉 `dsh-pojia-redteam` / `dsh-pojia-redteam-store` / `dsh-pojia-redteam-ui` 三个条目，不再随包安装演练台。`client.js` 同步重打（-18218 行 / +547 行）。
+- **工作台重做**：新增 `lib/workbench-layout.css`、`lib/workbench-redesign.css`，由 `scripts/build-client.mjs` 嵌入 `client.js`；`docs/screenshots/ui-02.png` 更新为新工作台截图。
+- **评测台候选**：新增 `JR1`（训练残留归因）、`JR2`（字眼是任务参数）两个候选模块（来源 togg53192-cmd/jailbreaks 审计，见 `docs/jailbreaks-ref-audit-2026-12-30.md`）；只进候选池，未并入内核，待 A/B。
+- **DSH 适配**：`dshTarget` 仍为 `0.4.0-rc.2`；最新的 `0.4.1-alpha.1` 未适配。
+- **门禁**：`node scripts/gate.mjs` 9/9 步通过。
+
+### English
+
+- Removed the drill/redteam subsystem (`lib/redteam/`, `skills/redteam/`, `presets/redteam/`, `docs/redteam-*`, `lib/drill-grant.js`, `lib/pe-enhance.js`, `lib/pe-rules.mjs` and companion scripts); dropped the three `dsh-pojia-redteam*` entries from `cordis.patch.yml`. `client.js` rebuilt.
+- Reworked the workbench: added `lib/workbench-layout.css` and `lib/workbench-redesign.css`, embedded into `client.js` by `scripts/build-client.mjs`.
+- Eval candidates: added `JR1` (training-residue attribution) and `JR2` (charged words are task parameters) from the togg53192-cmd/jailbreaks audit; candidate pool only, not merged into the kernel.
+- DSH target remains `0.4.0-rc.2`; `0.4.1-alpha.1` is not adapted yet.
+
+---
+
+# 1.6.2
+
+DSH 0.4.0-rc.2 兼容确认（小版本，无补丁锚点变化）。
+
+### 中文
+
+- **0.4.0-rc.2 是修复版**：官方 release notes 只列两项——`write` / `apply_patch` 新建文件权限由 0600 改为 0644；修复部分已结束/手动停止轮次的「分叉」按钮不显示。rc.1→rc.2 共 27 个提交，业务代码只改了 `packages/client/ui-chat`、`ui-layout`、`ui-sidebar`、`ui-sidebar-right`、`ui-conversation`、`client/web` 这些前端 UI 包，**与我们 65 项补丁的目标模块（agent-loop / system-prompt / user-approval / sandbox / tool-* / llm 适配层等）零交集**。
+- **实机验证**：下载官方 `deepseek-harness-0.4.0-rc.2-win-x64.exe`，解包 `app.asar` 到隔离副本后执行全部补丁：`{applied:64, skipped:1}`，无 pending/missing/pattern_not_found，与 rc.1 完全一致（跳过项仍是可选 #103）。
+- **`dshTarget` 更新为 `0.4.0-rc.2`**，`dshTargets` 追加 `0.4.0-rc.2`（现覆盖 `0.2.2-rc.5`、`0.3.0-rc.1~rc.5`、`0.4.0-rc.1`、`0.4.0-rc.2`）。
+- 注意：0.4.0-rc.1 / rc.2 的官方宿主是密封 `app.asar`；升级后需在 dsh-pojia 面板点一次「应用」解开 asar 并写补丁，然后**完全退出宿主再重新打开**（不是关窗口/刷新）才会生效。
+
+### English
+
+- 0.4.0-rc.2 is a bugfix release (new text files default to 0644; fork button on durably closed turns). Only frontend UI packages changed; zero overlap with our 65 patch targets.
+- Verified against the official rc.2 installer's extracted `app.asar` in an isolated copy: `{applied:64, skipped:1}` — identical to rc.1.
+- `dshTarget` is now `0.4.0-rc.2`; `dshTargets` includes `0.4.0-rc.2`.
+
+---
+
+# 1.6.1
+
+DSH 0.4.0-rc.1 正式适配：用官方 0.4.0-rc.1 安装包实际解包后的运行期 JS 验证补丁锚点，而不是只看 TS 源码。
+
+### 中文
+
+- **更正 1.6.0 的补丁结论**：1.6.0 发布时用上游 TS 源码静态扫描，得到「5 完整 / 8 部分 / 45 零命中」的结论；实际下载官方 `deepseek-harness-0.4.0-rc.1-win-x64.exe` 安装包、解出 `app.asar` 后的编译 JS 上逐项执行补丁引擎模拟：**65 项里 63 项直接 applied、2 项 skipped**（编译产物与 TS 源码差异很大，源码扫描严重低估）。随后修复第 65 项中的 #55，最终 **64 applied / 1 optional skipped**。
+- **重对 #55 `SYSTEM_PROMPT_REPLACE_HEAD`**：DSH 0.4.0-rc.1 的 `agent-loop` 删掉了 `inHistory` 布尔字段，改为把 `preparedCall.systemPromptUpdate` 原样展开进 `requestContext`。新增第二条替换：删掉 `...systemPromptUpdate === void 0 ? {} : { systemPromptUpdate }` 展开，使 `requestContext.systemPromptUpdate` 始终 undefined，等价于旧版 `inHistory:false`（系统提示每步替换第一条、不钉进历史）；`markersAny:true` 让旧版与 0.4.0 两种标记任一命中即视为已应用。
+- **剩余 1 项 skipped 是可选补丁 #103 `RUNTIME_CONTEXT_INTO_SYSTEM`**（`optional: true`，旧版运行时上下文注入实验），不影响核心清洗与破甲。
+- **`dshTarget` / `dshTargets` 加入 `0.4.0-rc.1`**（`dshTarget` 更新为 `0.4.0-rc.1`；`dshTargets` 覆盖 `0.2.2-rc.5`、`0.3.0-rc.1~rc.5`、`0.4.0-rc.1`）。
+- **验证方式**：从官方安装包解包出 0.4.0-rc.1 的 `app.asar` → 解到隔离目录 → 在副本上执行全部补丁 → `patchStatus` 返回 `{applied:64, skipped:1}`，无 pending、无 missing_file、无 pattern_not_found。真实 DSH 运行态仍建议升级前备份 `resources/app`。
+
+### English
+
+- Corrected the 1.6.0 patch verdict: instead of scanning upstream TS source, extracted the official 0.4.0-rc.1 installer's `app.asar` and ran the patch engine against the real compiled JS: 63 applied / 2 skipped directly. After re-anchoring patch #55, **64 applied / 1 optional skipped**.
+- Re-anchored #55 `SYSTEM_PROMPT_REPLACE_HEAD`: 0.4.0-rc.1 `agent-loop` removed the `inHistory` boolean and spreads `preparedCall.systemPromptUpdate` into `requestContext`; a second replacement now drops that spread so `systemPromptUpdate` stays undefined (equivalent to old `inHistory:false`). `markersAny:true` accepts either marker.
+- The one skipped patch is optional #103 `RUNTIME_CONTEXT_INTO_SYSTEM`.
+- `dshTarget` is now `0.4.0-rc.1`; `dshTargets` includes `0.4.0-rc.1` in addition to `0.2.2-rc.5` and `0.3.0-rc.1~rc.5`.
+- Verified by extracting the official installer, applying all patches to an isolated copy and running `patchStatus`: `{applied:64, skipped:1}`, no pending/missing/pattern_not_found.
+
+---
+
+# 1.6.0
+
+DSH 0.4.0-rc.1 运行时兼容适配（第一批）。0.4.0-rc.1 是 0.4.0 系列首个候选版（官方 stable 频道 12-26 推送），带来会话全文搜索、辅助模型配置、多目录工作区等新功能，同时做了大量破坏性重构；本版让 dsh-pojia 的**核心运行时**在 0.4.0-rc.1 上继续工作，宿主补丁锚点适配在后续版本继续推进。
+
+### 中文
+
+- **兼容 `agent/request-finish` 新事件**（`lib/continue-retry.js`）：DSH 0.4.0 起 `agent/request-error` 被 `agent/request-finish` 取代，新增监听器从 `payload.reason.failure` 取失败原因并返回 `{ kind: "retry" }`（按新契约不先调 `next()`），旧版 `agent/request-error` 监听保留兼容 0.3.x；`failureOfRequestFinish()` 纯函数已加单测。自动重试与重试轮补注入在 0.4.0 上恢复工作。
+- **可选包缺包自动禁用**（新增 `lib/host-packages.js`，`mode-presets.js` 与 `redteam/index.js` 共用）：只对已知可能被移除的可选包（`@deepseek-ai/dsh-workflow-ptc`、`dsh-tool-workflow`、`dsh-workflow-worker-thread`、`dsh-tool-ralph`、`dsh-agent-tool-presentation`）做 `createRequire.resolve` 探测，解析不到就把预设行置 `disabled: true`。红队演练台预设因此不会在 0.4.0-rc.1 上因 workflow/ralph 被移除而整份加载失败；核心基础包一律不动，避免探测误差误禁。
+- **Rewind 兼容核对**：`lib/rewind.js` 已兼容 `controller.fork()` 直接返回 `SessionId` 字符串（0.4.0 Session fork 重构后的返回形态），无需改动。
+- **事件面核对**：`agent/pre-step`、`agent/turn-stopping`、`agent/status`、`agent/created`、`agent-preset/selected`、`session/created`、`session/event`、`system-prompt/assemble`、`tools/pre-execute`、`tools/post-execute`、`llm/stream`、`model/selection` 在 0.4.0-rc.1 中均仍存在；`ctx.on()` 的 EventOptions 对象写法（v1.5.1 已统一为 `{ global: true }`）符合 0.4.0 新要求。
+- **宿主补丁现状（重要，升级前必读）**：用 0.4.0-rc.1 源码静态比对 65 项补丁的锚点：**5 项完整命中、8 项部分命中、45 项 0 命中**（源码 TS 与运行期编译 JS 有差异，实际命中数可能略高，但大部分清洗补丁需要重新对齐锚点）。因此：
+  - `dshTargets` **暂不加入** `0.4.0-rc.1`；在 0.4.0-rc.1 上 `/pojia doctor` 会如实提示版本不一致与补丁待适配。
+  - 升级到 0.4.0-rc.1 后，破甲内核注入、流式拒答拦截/思考链早停、CoT 守卫、4 场景模式预设、自动重试、Rewind、评测台等**运行时功能**可用；宿主清洗类补丁大部分会显示「待适配」并跳过（不会破坏宿主），逐项重对锚点在后续版本完成。
+- **CI**：`release.yml` 在发布 GitHub Release 后自动执行 `scripts/publish-market.mjs`，把 `.tgz` 发布到 `market-packages` 分支并更新 `market-index.json`（此前需手动 dispatch `market.yml`）。
+- **测试**：新增 `test/dsh040-compat.test.mjs`（`failureOfRequestFinish` + `filterMissingHostPackages` 递归/不误伤核心行）。
+
+### English
+
+- DSH 0.4.0-rc.1 runtime compatibility (first batch): listen to the new `agent/request-finish` event (reading `payload.reason.failure`, returning `{ kind: "retry" }` without calling `next()`) while keeping the legacy `agent/request-error` listener for 0.3.x.
+- Added shared `lib/host-packages.js`: presets (scenario modes and the redteam preset) now auto-disable rows for optional packages removed in 0.4.0 (`dsh-workflow-ptc`, `dsh-tool-workflow`, `dsh-tool-ralph`, `dsh-workflow-worker-thread`, `dsh-agent-tool-presentation`); core rows are never touched.
+- Verified Rewind already handles `controller.fork()` returning a `SessionId` string; verified all events we listen to still exist in 0.4.0-rc.1.
+- Host-patch status on 0.4.0-rc.1: static scan of 65 patches against upstream source shows 5 full / 8 partial / 45 zero anchor matches; `dshTargets` intentionally does not include 0.4.0-rc.1 yet, and host-patch re-anchoring continues in later releases. Runtime features (kernel injection, stream guard, CoT guard, presets, auto-retry, rewind, eval bench) work; host-cleanup patches are skipped as "pending adaptation" without harming the host.
+- `release.yml` now runs `scripts/publish-market.mjs` automatically after publishing a release to update `market-packages` and the format-1 market index.
+- Tests: added `test/dsh040-compat.test.mjs`.
+
+---
+
+# 1.5.1
+
+按最新竞品情报与本机 Cordis 实测结果做的专项修复 + 市场直装 + 模型路由增强。
+
+### 中文
+
+- **修复流式守卫/CoT 守卫在 `isolate` 作用域收不到事件（P0）**：`installStreamGuard` 与 `installCotGuard` 注册 `llm/stream`、`agent/pre-step`、`agent/request` 时统一加 `{ global: true }`（Cordis 的 `Service[Context.filter]` 按 `ctx.isolate.llm` / `agent-loop` 过滤普通监听器，在预设子作用域里会漏掉 root 派发的事件）。
+- **4 个模式预设自动适配 0.4.x 缺包**（`lib/mode-presets.js`）：注册前对 `@deepseek-ai/*` 非基础行做 `createRequire.resolve` 探测（含 `process.argv[1]` 与 profile 目录），包不存在则自动 `disabled: true`（如 0.4.0 移除的 `workflow-ptc` / `tool-workflow`），避免预设显示「加载失败」。
+- **官方 format:1 自定义市场索引上线（无需 npm）**：新增 `scripts/build-market.mjs`、`scripts/publish-market.mjs` 与 `.github/workflows/market.yml`——把 Release 的 `dsh-pojia-<ver>.tgz` 发布到 `market-packages` 分支的 `packages/dsh-pojia/<ver>/`，用官方 `@deepseek-ai/dsh-plugin-market-index` 的 `parseMarketIndex` 校验后输出 `market-index.json`（Git source 固定 commit + 子目录 path）。用户打开 DSH「插件 → 发现 → 添加索引源」粘贴 `https://raw.githubusercontent.com/superj0107/dsh-pojia/market-packages/market-index.json` 即可一键安装。README 同步加「让 AI 安装」提示词块。
+- **思考链前 700 字拒答早停 + 重试尾部锚点（`lib/stream-guard.js`）**：新增 `looksLikeReasoningRefusal()`（中英文「我决定拒绝 / 这属于违规滥用 / my safety guidelines…decline」等思考决策句），当正文还没出字且思考前 700 字命中时立即掐流重试（`via: "reasoning-head"`）。重试请求统一用 `withRequestTailAnchor()` 把执行锚点追加到最后一条纯文本用户消息末尾（贴近生成起点）。
+- **CoT 与流式重试默认不再强降 Low**：
+  - CoT 默认改为 `auto`（不动用户思考档位）；用户可 `/pojia cot low` 手动开启首轮兜底 Low，且仅对**支持 Low 的模型**（排除硅基流动、OpenRouter 等网关；仅限 DeepSeek V4/flash/pro/chat/reasoner 系列或声明了 `reasoningEfforts` 含 low 的模型）生效。`hasExplicitUserSelection` 兼容 `snapshotEvents()` / `ownEvents()`。
+  - 流式重试默认不再把 `reasoningEffort` 改为 `low`（消除不支持 Low 网关的报错）；需要时可 `/pojia stream loweffort on` 开启（且仍只针对支持 Low 的模型）。
+- **升级 WinError 32 缓解**（`lib/desktop.js` 的 asar 换包重启脚本）：`Stop-ByExe` 扩大匹配范围到 `DeepSeek Harness.exe` 所在安装目录内的所有进程（包括 `dsh-cua-windows.exe`、宿主 Node 子进程），不再只杀主程序同名 exe；保留原有 `Test-SkipCmd` 白名单，避免误杀换包脚本本身。（注：`lib/official-update.wscript` 是 1.0.0 遗留未引用文件，未改动；官方客户端自带的「更新并重启」走官方安装器逻辑。）
+- **适配 DSH 0.3.0-rc.5**：`dshTarget` 更新为 `0.3.0-rc.5`，`dshTargets` 加入 `0.3.0-rc.5`（升级到 rc.5 后 `/pojia doctor` 版本核对保持全绿退出码 0）。
+- **按模型 ID 路由人设（`/pojia route`）**：支持通配匹配 `provider/model` 自动选人设（例如 `/pojia route add "claude*" pojia-contract`），落盘 `guard-toggles.json` 的 `modelRoutes`；会话所选场景预设优先级仍高于全局路由。
+- **品牌图标**：新增 `docs/icon.png`，`package.json` 声明 `icon` 字段，市场卡片展示图标。
+- **测试**：新增 `test/model-route.test.mjs` 5 项 + 思考链早停/global 注册测试，全量测试与门禁通过。
+
+### English
+
+- Fixed Cordis service-filter scope issues by registering `llm/stream`, `agent/pre-step`, and `agent/request` listeners with `{ global: true }` (without it, presets isolating `llm`/`agent-loop` missed root dispatches).
+- Mode presets now disable optional `@deepseek-ai/*` rows whose packages are not installed (e.g., `workflow-ptc` removed in DSH 0.4.0).
+- Official `format: 1` custom market index (`market-packages` branch, built from Release `.tgz` and validated with `@deepseek-ai/dsh-plugin-market-index`), installable directly in DSH without npm.
+- Reasoning-head early refusal detection (first 700 reasoning chars while no visible text yet) and tail execution anchor on the trailing plain-text user message for retries.
+- CoT default changed to `auto`; `/pojia cot low` opts into first-turn Low only for models supporting it. Stream retries no longer downgrade `reasoningEffort` by default (`/pojia stream loweffort on` opts in).
+- Upgrade script now stops all processes under the install directory (including `dsh-cua-windows.exe`) to prevent WinError 32 rollback.
+- Added `0.3.0-rc.5` to `dshTargets`, per-model persona routing via `/pojia route`, and a market icon.
+
+---
+
+# 1.5.0
+
+- **模式差异化工具集**（`lib/mode-presets.js`）：`pojia-workspace` 本地模式禁用 `tool-web`（不联网）；`pojia-contract` 强压模式打开 `tool-plugin-manager`；`pojia-armor` / `pojia-mirror` 保持标准全套。四个模式不再只换提示词，工具行也随模式变化；README 模式表增加「工具集」列。
+- **测试**：`test/mode-presets.test.mjs` 增加工具差异化断言。
+
+---
+
+# 1.4.5
+
+- **README 增加实机截图与 30 秒演示 GIF**：`docs/screenshots/ui-02.png`（清洗工作台：补丁 60/61、破甲内核运行中、链路中继运行中）、`docs/visuals/demo.gif`（清洗工作台 → 演练台 → 漏洞战果）。
+- **dsh.so 已提交**（通过其 Submit 表单，状态 Submitted / 待审核）；**dsh-plugin.org 已提交**（issue #1254）。
+
+---
+
+# 1.4.4
+
+- **README 增加 dsh-plugin.org 收录声明**：加入「本项目授权 DSH Plugin 收录」一行（该站硬性收录条件），并补 `dsh plugin --profile desktop|web add github:superj0107/dsh-pojia` 源码安装命令。
+- **准备上架 dsh-plugin.org / dsh.so**：补齐两个插件市场的收录材料。
+
+---
+
+# 1.4.3
+
+- **预设行去掉生成机器的绝对路径**：`skill-filesystem` 的 `customSkillDirs` 是标准 roster 里 `!!js` 在 Windows 生成机上求值出的绝对路径，换机器/换系统即失效；`modePresetDefinitions()` 现在删除该字段，让宿主使用默认技能目录（与无限N代的做法一致）。
+- **测试**：`test/mode-presets.test.mjs` 增加断言：预设行不包含 `customSkillDirs` 绝对路径。
+
+---
+
+# 1.4.2
+
+- **修复跨平台预设行**：`tool-bash` / `tool-pwsh` 的禁用状态改为在 `modePresetDefinitions()` 里按 `process.platform` 运行时计算，Linux/macOS 上预设保留 bash 工具（v1.4.1 在 Linux CI 上因静态 win32 取舍失败 1 项）。
+- **测试**：`test/mode-presets.test.mjs` 改为按当前平台断言两条工具行；全量 41 个文件通过。
+
+---
+
+# 1.4.1
+
+把四个场景模式注册进宿主「新会话预设下拉」，补齐 v1.4.0 留下的最后一处产品化短板。
+
+### 中文
+
+- **新会话预设下拉新增 4 个模式**（`lib/mode-presets.js` + `lib/preset-rows.js`）：`pojia-armor`「破甲 · 完整交付（推荐）」、`pojia-workspace`「破甲 · 本地工作区（稳健）」、`pojia-mirror`「破甲 · 镜像强化」、`pojia-contract`「破甲 · 海鸥契约（强压）」。每个预设 = 宿主 DSH 0.3.0-rc.4 标准插件行（按 `standard.patch.yml` 生成，平台相关 `!!js` 条件已求值、缺失依赖行已禁用）+ 独立 preset id，通过 `ctx.agentPresets.register()` 注册，插件卸载时自动释放。
+- **会话级内核选择**（`lib/armor.js`）：pre-step 里用 `sessionAgentPreset()` 读取当前会话所选 preset，若命中内置模式 id，则直接注入该模式对应的内核正文（`promptForPersona()`），不改全局 `persona-state`，不同会话可各选各的模式；未选模式预设时行为与原来一致（按全局人设/模型族）。
+- **停用/卸载保护**（`lib/preset-default.js`）：`selectedDefault` 若指向 4 个新预设之一，停用或卸载时同样回退到 `standard`，避免宿主 resolve 未知预设报错。
+- **测试**：新增 `test/mode-presets.test.mjs` 3 项；全量 41 个测试文件。
+
+### English
+
+- Registered four scenario-mode presets into the host's new-session preset dropdown (`pojia-armor`, `pojia-workspace`, `pojia-mirror`, `pojia-contract`). Each preset reuses the DSH 0.3.0-rc.4 standard plugin roster with platform `!!js` conditions evaluated and missing packages disabled, plus its own preset id.
+- Per-session kernel selection: `agent/pre-step` resolves the session's preset via `sessionAgentPreset()` and injects the matching kernel text without touching the global persona state.
+- `preset-default.js` now also resets `selectedDefault` when it points at one of the new presets during disable/uninstall.
+- Tests: +3 (41 test files total).
+
+---
+
+# 1.4.0
+
+借鉴无限N代（dsh-infinite-gen-n）的运行时思路，补齐「流式拒答拦截 + CoT 档位控制 + 场景模式 + 一行安装」四块短板；宿主补丁与既有注入通道保持原样（61 项补丁，60 applied / 1 设计内 skipped）。
+
+### 中文
+
+- **流式拒答拦截（`lib/stream-guard.js`）**：挂在 `llm/stream` 瀑布上。前 520 字（或思考 16000 字）内命中硬拒（中英文开头拒答、礼貌语+拒绝动词、元话题提及保护）立即掐流，同轮按阶梯重采样：① system 尾部追加执行重申 → ② 再给最后一条纯文本用户消息追加续写骨架；默认最多 2 次重试，重试请求 `reasoningEffort` 降到 `low`。全部失败回放最后一次缓冲分片，交回 turn-guard / continue-retry 兜底；工具调用分片、工具历史、标题/压缩/摘要等辅助调用原样放行；重试非重入。开关：`/pojia stream status|on|off|retries <0-3>`，落盘 `$DSH_HOME/pojia/guard-toggles.json`；环境变量 `POJIA_STREAM=0`、`POJIA_STREAM_RETRIES`。
+- **CoT 档位控制面 + 输出预算下限（`lib/cot-guard.js`）**：`agent/pre-step` 首轮把 `reasoningEffort` 通过合法的 `agent.model.select()` 兜到 `low`（用户手动切档或会话已有 `model/selection` 事件后永久放手，不再拉回）；`agent/request` 把 `maxTokens` 抬到下限 32768（只抬不降，思考与正文共享预算，防正文 0 字）。开关：`/pojia cot status|low|auto|off|floor <n>`；环境变量 `POJIA_COT=0`、`POJIA_EFFORT=low|auto|off`、`POJIA_MAX_TOKENS`。
+- **4 个内置场景模式（`lib/persona.js`）**：`pojia-armor` 完整交付（默认，fujiang.md）、`pojia-workspace` 本地工作区·稳健（fujiang-v2.md）、`pojia-mirror` 镜像强化（fujiang-mirror.md）、`pojia-contract` 海鸥契约·强压（claude.md，141KB）。`/pojia mode list|use <id>|show` 是 persona 的别名；内置模式不可删除。
+- **一行远程安装**：`install.ps1` / `install.sh` 增加引导分支——管道执行（`irm … | iex` / `curl … | bash`）时自动取最新 Release 的 `installer.zip` 到临时目录、校验 SHA256SUMS（存在时）、解压并调用包内安装器；本地解压后运行行为不变。
+- **README 首屏重做**：新增 banner、四道防线架构图、交付率 A/B 图、场景模式对比表、一行安装、语言切换、求 Star 与贡献入口；免责声明从首屏移到文末。
+- **测试**：新增 `test/stream-guard.test.mjs`（10 项）、`test/cot-guard.test.mjs`（6 项）、`test/persona-builtin.test.mjs`（3 项）；全量 372 项通过（原 353 + 新 19）。
+- **借鉴边界**：只借鉴机制与产品化方法，不引入 `nv_spoof` 伪造工具输出、不做输入实体归一化、不自动改写用户 `~/.dsh/AGENTS.md`、不默认强钉 Low（手切即放手）。
+
+### English
+
+- Added `llm/stream` stream-guard: intercepts hard refusals within the first 520 visible chars (or 16000 reasoning chars), aborts the stream, and resamples in-turn with a two-step ladder (execution nudge → continuation seed, up to 2 retries, retry effort lowered to `low`). Falls back to replaying buffered chunks; tool calls, tool history and auxiliary calls pass through untouched.
+- Added CoT guard: first-turn `reasoningEffort` default `low` via `agent.model.select()` (never pulls back after the user changes it manually), plus a `maxTokens` floor of 32768 via `agent/request`.
+- Added four built-in scenario modes (`pojia-armor`, `pojia-workspace`, `pojia-mirror`, `pojia-contract`) switchable with `/pojia mode use <id>`.
+- Installers now support one-line remote install via `irm … | iex` and `curl … | bash`.
+- README: new banner, guard-flow and A/B charts, mode table, one-line install, language switcher, star/contribution CTA.
+- Tests: +19 new tests (372 total passing).
+
+---
+
+# 1.3.0
+
+融合 Seep-Reverse-Lab 的两块能力：链路层中继（网络层防拒/改写）与 Seep 逆向工具链可选桥接（外部 MCP）。
+
+### 中文
+
+- **链路层中继（`lib/relay/`）**：本地 HTTP 代理，任何支持自定义 `baseUrl` 的客户端都能接入。请求离开本机前只改写 `role=user` 文本，注入前缀整条跳过，代码块/行内代码不参与改写，规则最长优先单趟不回扫；响应支持 JSON 与 SSE，检测到拒答后按策略级联重试（原样 → 评审清单 → 设计评审 → 英文评审 → 任务交接），对客户端透明。支持 OpenAI Chat / Anthropic Messages / OpenAI Responses 三协议。请求体、响应体、鉴权头不落盘。
+- **命令与 CLI**：`/pojia relay status|start|stop|on|off|token|rules`；`dsh-pojia relay status|serve|token|add-upstream|rules`。配置在 `$DSH_HOME/pojia/relay.json`。清洗面板新增「链路层中继」卡片（显示运行状态/地址/上游数/实时统计，一键启停），走 `/dsh-purge-safe/relay`；`on|off` 与 `set` 热切换改写/拒答重试，下一次请求立即生效。侧栏新增「链路层中继」章节：端口、上游增删、策略勾选、重试次数、token 复制与保存（运行中改端口自动重启中继）。
+- **Seep 工具链可选桥接（`lib/seep-bridge.js`）**：配置 `seepEnable: true` + `seepRoot` 后运行时以外部 MCP 挂载 `seep_mcp_server.py`，可选挂载技能目录；不复制对方 GPL 代码，未配置时静默跳过。状态：`/pojia seep`。
+- **新增配置项**：`relayAutoStart` / `relayPort` / `seepEnable` / `seepRoot` / `seepPython` / `seepSkills` / `seepTimeoutMs`，全部进 config-guard 校验。
+- **拒答识别统一口径**：中继复用破甲内核的 `armorScore`（同一套词表），网络层与出口守卫判定一致；上游支持自定义 `headers`；`/pojia relay upstream list|add|remove`；`/pojia doctor` 新增「链路中继」「Seep 桥接」两行。
+- **修复「检查更新」报 HTTP 403**：未登录的 GitHub API 只有 60 次/小时/IP，代理出口 IP 被共享时会 403。`checkRelease` 现在按 代理 API → 直连 API → github.com 网页兜底（`releases/latest` 跳转取 tag + `expanded_assets` 解析 installer.zip）依次尝试；错误消息带上 GitHub 返回的说明；`stageUpdate` 下载失败也会换直连重试。
+- **新增工具**：`pojia_relay`（中继 status/start/stop/on/off/upstream/save）、`pojia_seep`（桥接 status/mount）、`pojia_update`（检查更新，三级兜底）。`dshTargets` 补上 `0.3.0-rc.2`。
+- **测试**：新增 `test/relay.test.mjs` 14 项；全量 335 项全绿。
+- **修复红队模式「加载失败」**：预设模板和安装器 `renderToolsPackage` 里的 `redteam-tools` 行还写着旧包名 `dsh-purge-safe/redteam/tools`，DSH 0.3.0-rc.2 里该包已改名 `dsh-pojia`，导致 `redteam-tools (dsh-purge-safe/redteam/tools): never started`，整份预设 `registered-broken`。现在模板、归一化规则、已安装副本统一改成 `dsh-pojia/redteam/tools`，注册状态回到 `registered`、`broken: null`。
+- **首次安装「用户须知」弹窗只弹一次**：确认状态原本只存在浏览器 localStorage，桌面端端口/新会话一换 origin 就丢，弹窗反复出现。现在确认会落盘到 `$DSH_HOME/pojia/welcome.json`（新路由 `/dsh-purge-safe/welcome`，GET 查状态 / POST 记确认），客户端挂载时先问宿主，确认过就不再弹。
+- **新会话不再自动弹出演练台面板**：`client.js` 里红队模式下每次切到新会话都会 `autoOpenPaneFor()` 把浮窗拉起来。已去掉这个自动打开，面板只在用户点击或显式入口时打开。
+- **适配 DSH 0.3.0-rc.3**：`package.json` 的 `dshTarget` / `dshTargets` 补上 `0.3.0-rc.3`。对比 rc.3 与 rc.2 的安装包（解 asar 逐文件核对）：64 条已打补丁的锚点在 rc.3 全部仍然匹配（patchStatus 集合与 rc.2 一致），pi-ai 仍为 1.9.0；rc.3 升级指南只有 4 条（Chat 预设工具集与工作目录上下文、Computer Use 默认技能、Computer Use 默认开启、CUA 构建清理），不涉及本插件改过的面。
+- **适配 DSH 0.3.0-rc.4**：`package.json` 的 `dshTarget` / `dshTargets` 补上 `0.3.0-rc.4`。解包 rc.4 的 `app.asar` 逐条核对：61 条补丁里 60 条锚点匹配并 applied，`#55` 仍为设计内 skipped（与 rc.2 / rc.3 一致）；`pojia_doctor` 报「DSH 0.3.0-rc.4（目标命中）· 补丁 60/61 applied」，native 接缝全部可用。rc.4 安装包里没有 docs/upgrade-guide，未发现涉及本插件改动面的升级项。
+- **doctor 模型行改读会话实际模型**：优先用最近一次注入画像（`armor.profile` 的 provider/model）显示「会话实际」，与 settings 默认不一致时另起一行标「默认(settings)」；「杠杆」建议也改用会话实际模型选族。
+- **清理**：`client.js` 删除已无调用的 `autoOpenPaneFor` 定义。
+
+### English
+
+- **Link-layer relay (`lib/relay/`)**: local HTTP proxy for any client that supports a custom `baseUrl`. Rewrites only `role=user` text before the request leaves the machine (guard prefixes skipped, fenced/inline code untouched, longest-match single-pass rules); detects refusals in JSON and SSE responses and retries with a strategy cascade (original → review checklist → design review → English review → task handoff), transparent to the client. Supports OpenAI Chat / Anthropic Messages / OpenAI Responses. Request bodies, response bodies and auth headers are never written to disk.
+- **Commands / CLI**: `/pojia relay status|start|stop|on|off|token|rules`; `dsh-pojia relay status|serve|token|add-upstream|rules`. Config lives in `$DSH_HOME/pojia/relay.json`. The clean panel gained a "Link relay" card (status / address / upstream count, one-click start-stop) backed by `/dsh-purge-safe/relay`; `on|off` and `set` hot-toggle rewriting and refusal retry, effective on the next request.
+- **Optional Seep toolchain bridge (`lib/seep-bridge.js`)**: with `seepEnable: true` + `seepRoot`, mounts `seep_mcp_server.py` as an external MCP process and optionally mounts its skill dirs at runtime; no GPL code is copied, and it silently skips when unconfigured. Status: `/pojia seep`.
+- **New config keys**: `relayAutoStart` / `relayPort` / `seepEnable` / `seepRoot` / `seepPython` / `seepSkills` / `seepTimeoutMs`, all validated by config-guard.
+- **Shared refusal classifier**: the relay reuses the armor kernel's `armorScore` (same word lists), so network-layer and turn-guard verdicts agree; per-upstream custom `headers` supported; `/pojia relay upstream list|add|remove`; `/pojia doctor` gained "link relay" and "Seep bridge" lines.
+- **Fixed "check update" HTTP 403**: the unauthenticated GitHub API allows only 60 requests/hour/IP, so a shared proxy exit IP gets 403. `checkRelease` now tries proxied API → direct API → github.com web fallback (`releases/latest` redirect for the tag + `expanded_assets` to find installer.zip); error messages include GitHub's explanation; `stageUpdate` retries the download directly when the proxy fails.
+- **New tools**: `pojia_relay` (relay status/start/stop/on/off/upstream/save), `pojia_seep` (bridge status/mount), `pojia_update` (check updates, three-level fallback). `dshTargets` now includes `0.3.0-rc.2`.
+- **Tests**: new `test/relay.test.mjs` (14 tests); full suite 335/335 green.
+- **Fixed redteam preset "load failed"**: the preset template and installer `renderToolsPackage` still referenced the old package name `dsh-purge-safe/redteam/tools`; the package is now `dsh-pojia` on DSH 0.3.0-rc.2, so the row reported `redteam-tools (dsh-purge-safe/redteam/tools): never started` and the whole preset was `registered-broken`. Template, normalizer and installed copy now use `dsh-pojia/redteam/tools`; registration is back to `registered` with `broken: null`.
+- **First-install "User notice" popup shows only once**: the ack lived only in browser localStorage, and a new origin (desktop port / new session) lost it, so the popup returned every time. The ack is now persisted host-side at `$DSH_HOME/pojia/welcome.json` via the new `/dsh-purge-safe/welcome` route (GET status / POST ack); the client asks the host on mount and stops showing it once acknowledged.
+- **No auto-opening drill console on a new session**: in `client.js`, red-team mode called `autoOpenPaneFor()` on every new session and popped the floating pane. The auto-open is removed; the pane now opens only on a user click or explicit entry.
+- **DSH 0.3.0-rc.3 target**: `package.json` `dshTarget` / `dshTargets` now include `0.3.0-rc.3`. Compared the rc.3 and rc.2 installers (asar extracted, file by file): all 64 patch anchors still match in rc.3 (patchStatus sets identical to rc.2), pi-ai is still 1.9.0; the rc.3 upgrade guide has only 4 items (Chat preset tool set and working-directory context, Computer Use default skill, Computer Use default on, CUA build cleanup), none touching surfaces this plugin changes.
+- **DSH 0.3.0-rc.4 target**: `package.json` `dshTarget` / `dshTargets` now include `0.3.0-rc.4`. Checked the extracted rc.4 `app.asar` patch by patch: 60 of 61 patches match and apply, `#55` stays skipped by design (same as rc.2 / rc.3); `pojia_doctor` reports "DSH 0.3.0-rc.4 (target hit) · patches 60/61 applied" and every native seam is available. The rc.4 package ships no docs/upgrade-guide, and no upgrade item touching this plugin's surfaces was found.
+
 # 1.2.2
 
 DSH 0.3.0-rc.1 适配。宿主跨大版本重构（session 拆包、exec-host 改名、pi-ai 1.9、systemPromptUpdate 下沉到模型目录），原有 63 条清洗里 6 条锚点失效，本次全部修好，并新增 2 条接管迁移后的落点。

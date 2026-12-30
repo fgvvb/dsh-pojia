@@ -1,7 +1,7 @@
 # dsh-pojia bundle patch
 #
-# 清洗 + 演练台都在本插件内（lib/redteam、presets/redteam、skills/redteam）。
-# 只装 dsh-pojia，不外接、不 link 其它红队包。
+# 只装 dsh-pojia：宿主清洗 + 破甲内核 + 本地中继，全部收在工作台里。
+# 演练台（红队预设 / 技能 / 事实库 / HTTP 桥）已整体移除，不再随包安装。
 #
 # 和 1.1.71 一样：bundle 里已有 dsh-pojia 时靠 `- id: dsh-pojia` 补 inject；
 # 没有这条时设置页/工具挂不上。
@@ -103,16 +103,3 @@
         # 子代理专用更小预算（KB）：>0 时子代理只拿「通用规则 + 开头覆盖声明 + 结尾风格」。
         subagentBudgetKB: 0
 
-    # 演练台：预设 + 技能落地（本插件 lib/redteam）
-    - id: dsh-pojia-redteam
-      name: dsh-pojia/redteam
-
-    # 演练台事实库（SQLite），数据在 $DSH_HOME/redteam
-    - id: dsh-pojia-redteam-store
-      name: dsh-pojia/redteam/store
-      config:
-        root: !!js dshHomePath('redteam')
-
-    # 演练台 HTTP 桥 POST /redteam/api
-    - id: dsh-pojia-redteam-ui
-      name: dsh-pojia/redteam/ui

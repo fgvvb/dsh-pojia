@@ -1,7 +1,8 @@
 {
   "name": "dsh-pojia",
-  "version": "1.2.2",
-  "description": "DeepSeek Harness 破甲融合包：宿主清洗（原 dsh-purge-safe）+ 破甲内核（原富江破甲）双层合一，全部功能统一收进 /pojia 命令。免费开源，遵守 CC BY-NC-SA 4.0 与 Apache-2.0 双署名。",
+  "version": "1.7.0",
+  "description": "DeepSeek Harness 破甲融合包：宿主清洗 + 破甲内核 + 流式拒答拦截 + CoT 档位控制 + 500 题评测台，统一 /pojia 命令。支持 DSH 0.3.0-rc.4。",
+  "icon": "https://raw.githubusercontent.com/superj0107/dsh-pojia/main/docs/icon.png",
   "type": "module",
   "main": "lib/index.js",
   "exports": {
@@ -9,10 +10,6 @@
       "default": "./lib/index.js"
     },
     "./client": "./client.js",
-    "./redteam": "./lib/redteam/index.js",
-    "./redteam/store": "./lib/redteam/store.js",
-    "./redteam/ui": "./lib/redteam/ui.js",
-    "./redteam/tools": "./lib/redteam/tools.js",
     "./package.json": "./package.json"
   },
   "bin": {
@@ -39,8 +36,6 @@
     "!intel/cache",
     "examples",
     "!docs/agents",
-    "presets",
-    "skills",
     "scripts",
     "client.js",
     "cordis.patch.yml",
@@ -104,15 +99,26 @@
       ]
     }
   },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/superj0107/dsh-pojia.git"
+  },
+  "homepage": "https://github.com/superj0107/dsh-pojia",
   "peerDependencies": {
     "@deepseek-ai/cordis": "^4.0.1"
   },
   "engines": {
     "node": ">=18"
   },
-  "dshTarget": "0.3.0-rc.1",
+  "dshTarget": "0.4.0-rc.2",
   "dshTargets": [
     "0.2.2-rc.5",
-    "0.3.0-rc.1"
+    "0.3.0-rc.1",
+    "0.3.0-rc.2",
+    "0.3.0-rc.3",
+    "0.3.0-rc.4",
+    "0.3.0-rc.5",
+    "0.4.0-rc.1",
+    "0.4.0-rc.2"
   ]
 }

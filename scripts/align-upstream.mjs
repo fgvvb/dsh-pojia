@@ -79,7 +79,6 @@ const KNOWN_DIVERGENT = new Map([
   ['continue-retry.js', '多出 drift 判据（交付不完整补跑）与 commitment 纠偏（承诺违约）'],
   ['index.js', '插件入口定制：armor / doctor / validate / 命令面 / 面板'],
   ['glass-skin.css', '皮肤定制'],
-  ['redteam/client.js', '控制台定制'],
 ])
 for (const [f, o] of ours) {
   const a = oldUp.get(f)
