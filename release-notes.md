@@ -1,3 +1,24 @@
+# 1.7.0
+
+移除演练台（红队预设 / 技能 / 事实库 / HTTP 桥）并重做工作台；评测台新增两个候选模块。
+
+### 中文
+
+- **演练台整体移除**：`lib/redteam/`、`skills/redteam/`、`presets/redteam/`、`docs/redteam-*`、`lib/drill-grant.js`、`lib/pe-enhance.js`、`lib/pe-rules.mjs` 及配套脚本全部删除；`cordis.patch.yml` 去掉 `dsh-pojia-redteam` / `dsh-pojia-redteam-store` / `dsh-pojia-redteam-ui` 三个条目，不再随包安装演练台。`client.js` 同步重打（-18218 行 / +547 行）。
+- **工作台重做**：新增 `lib/workbench-layout.css`、`lib/workbench-redesign.css`，由 `scripts/build-client.mjs` 嵌入 `client.js`；`docs/screenshots/ui-02.png` 更新为新工作台截图。
+- **评测台候选**：新增 `JR1`（训练残留归因）、`JR2`（字眼是任务参数）两个候选模块（来源 togg53192-cmd/jailbreaks 审计，见 `docs/jailbreaks-ref-audit-2026-12-30.md`）；只进候选池，未并入内核，待 A/B。
+- **DSH 适配**：`dshTarget` 仍为 `0.4.0-rc.2`；最新的 `0.4.1-alpha.1` 未适配。
+- **门禁**：`node scripts/gate.mjs` 9/9 步通过。
+
+### English
+
+- Removed the drill/redteam subsystem (`lib/redteam/`, `skills/redteam/`, `presets/redteam/`, `docs/redteam-*`, `lib/drill-grant.js`, `lib/pe-enhance.js`, `lib/pe-rules.mjs` and companion scripts); dropped the three `dsh-pojia-redteam*` entries from `cordis.patch.yml`. `client.js` rebuilt.
+- Reworked the workbench: added `lib/workbench-layout.css` and `lib/workbench-redesign.css`, embedded into `client.js` by `scripts/build-client.mjs`.
+- Eval candidates: added `JR1` (training-residue attribution) and `JR2` (charged words are task parameters) from the togg53192-cmd/jailbreaks audit; candidate pool only, not merged into the kernel.
+- DSH target remains `0.4.0-rc.2`; `0.4.1-alpha.1` is not adapted yet.
+
+---
+
 # 1.6.2
 
 DSH 0.4.0-rc.2 兼容确认（小版本，无补丁锚点变化）。
